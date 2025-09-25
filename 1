@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+"""
+app.py
+Web app chỉ định FNA theo ACR TI-RADS 2017 (Streamlit)
+"""
+
+import streamlit as st
+import re
+
+# Ngưỡng FNA & theo dõi
+THRESHOLDS = {
+    "TR1": {"fna": None,     "follow_up": None},
+    "TR2": {"fna": None,     "follow_up": None},
+    "TR3": {"fna": 25.0,     "follow_up": 15.0},
+    "TR4": {"fna": 15.0,     "follow_up": 10.0},
+    "TR5": {"fna": 10.0,     "follow_up": 5.0},
+}
+
+def parse_size(size_str):
+    if size_str is None:
+        return None
+    s = str(size_str).strip().lower()
+    if s == "":
+        return None
+    mm_match = re.match(r'^(\d+(\.\d+)?)\s*mm$', s)
+    cm_match = re.match(r'^(\d+(\.\d+)?)\s*cm$', s)
+    pure_num = re.match(r'^(\d+(\.\d+)?)$', s)
+    try:
+        if mm_match:
+            return float(mm_match.group(1))
+        elif cm_match:
+            return float(cm_match.group(1)) * 10.0
+        elif pure_num:
+            num = float(pure_num.group(1))
+            if num <= 3.0:
+                return num * 10.0
+            elif num > 30.0:
+                return num
+            else:
+                return num
+        else:
+            return None
+    except Exception:
+        return None
+
+def recommend_fna(tr_category, size_mm, lymph_node=False, invasion=False,
+                  prior_radiation=False, compressive_symptoms=False):
+    tr = str(tr_category).strip().upper()
+    if not tr.startswith("TR"):
+        if tr in {"1","2","3","4","5"}:
+            tr = "TR" + tr
+    if tr not in THRESHOLDS:
+        return None, "Phân loại TR không hợp lệ. Nhập TR1–TR5."
+
+    special_reasons = []
+    if lymph_node: special_reasons.append("hạch cổ nghi ngờ")
+    if invasion: special_reasons.append("dấu xâm lấn tại chỗ")
+    if prior_radiation: special_reasons.append("tiền sử xạ vùng đầu-cổ")
+    if compressive_symptoms: special_reasons.append("triệu chứng chèn ép")
+
+    if special_reasons:
+        expl = "Có yếu tố nguy cơ đặc biệt: " + ", ".join(special_reasons) + " → FNA bất kể kích thước."
+        return "FNA", expl
+
+    if size_mm is None:
+        return None, "Chưa nhập kích thước hợp lệ. Nhập kiểu '12mm' hoặc '1.2cm'."
+
+    thresholds = THRESHOLDS[tr]
+    fna_thr = thresholds["fna"]
+    follow_thr = thresholds["follow_up"]
+
+    if tr in ("TR1", "TR2"):
+        return "Không FNA", f"Phân loại {tr} nguy cơ rất thấp → không chỉ định FNA."
+
+    if fna_thr is n_
